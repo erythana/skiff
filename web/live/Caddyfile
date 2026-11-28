@@ -1,0 +1,32 @@
+# Skiff Screen on your own network (README.md here): the folder in /srv, served twice.
+#
+# The page needs a "secure context" for Web MIDI and for being installed: https, or http://localhost. A plain
+# http://raspberrypi.local is neither. So:
+#   - https on 443 for the names in SKIFF_HOSTS (how the browsers reach this machine: its name, its address),
+#     with a certificate from Caddy's own authority, which each computer is told to trust once (README.md);
+#   - plain http on 80, for a browser on this very machine (http://localhost) or behind a proxy that already
+#     ends https with a certificate of its own.
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+
+(skiff_screen) {
+	root * /srv
+	encode zstd gzip
+	# the page and its service worker are asked for anew each time, so a new build is noticed; the rest is
+	# kept by the service worker anyway
+	@fresh path / /index.html /sw.js /manifest.webmanifest
+	header @fresh Cache-Control "no-cache"
+	file_server
+}
+
+{$SKIFF_HOSTS:localhost} {
+	tls internal
+	import skiff_screen
+}
+
+:80 {
+	import skiff_screen
+}

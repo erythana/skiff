@@ -123,6 +123,13 @@ over the whole window), with `build/cast/felucca_cast.wasm` and `felucca_cast_sm
 checkout's firmware, so the unit has to run the same version. `SOURCE.txt` names the source of the build (the second
 argument, else this checkout's `origin`) and its commit: publish the folder with it.
 
+The folder also holds a manifest and a service worker (`sw.js`, written by `make_live.mjs`: every file kept at
+install), so Chrome and Edge offer to install the page, and it then runs with no network.
+
+[web/live/](web/live/README.md) serves it on a network of your own: a `Dockerfile` that builds the folder with
+nothing installed but Docker, and a `compose.yaml` and `Caddyfile` for the machine that hands it out (a Raspberry
+Pi does), with the https a page needs for Web MIDI.
+
 ## Tests
 
 ```

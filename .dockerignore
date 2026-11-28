@@ -1,0 +1,6 @@
+# web/live/Dockerfile builds from the sources alone: nothing built before, no history
+.git
+.claude
+build
+web/live/site
+**/__pycache__
