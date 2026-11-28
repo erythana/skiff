@@ -265,6 +265,11 @@
   #scr-screen { position: absolute; inset: 0; width: 100%; height: 100%; background: black;
                 image-rendering: pixelated; border-radius: 6px; cursor: zoom-in; }
   #scr-screen.hi { image-rendering: auto; }       /* (the high-res picture, scrDrawHi: scaled down smoothly) */
+  /* the live screen's page (LIVE): no tabs, no way to the installer (a site of its own has none), the whole window's
+     width, and the screen as tall as what is left under the bar */
+  html[data-live] #tabs, html[data-live] main > p.dim { display: none; }
+  html[data-live] main { max-width: none; }
+  html[data-live] #scr-dev { width: min(100%, calc((100vh - 190px) * var(--ar))); }
   #scr-dev.ctl #scr-screen { inset: auto; border-radius: 0; cursor: default; }
   #scr-wrap:fullscreen { background: black; }
   #scr-wrap:fullscreen #scr-dev { width: min(100vw, calc(100vh * var(--ar))); }
@@ -3944,7 +3949,16 @@ $("lang").addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; 
 const TABS = ["sound", "fm6", "sequencer", "song", "tracks", "library", "samples", "projects", "screen", "settings"];
 const TAB_KEY = "felucca-editor-tab";
 const TRACK_TABS = new Set(["sound", "sequencer", "tracks"]);
+/* (Skiff Studio) the live screen as a page of its own: ?live=1, or <html data-live> where a site serves this file as
+   that page (web/make_live.mjs). The Screen tab alone, no tabs to leave it by; the rest of the editor is still behind
+   it (the unit is read as on any tab), only not shown */
+const LIVE = "live" in document.documentElement.dataset || new URLSearchParams(location.search).get("live") === "1";
+if (LIVE) {
+  document.documentElement.dataset.live = "1";
+  document.title = document.querySelector("h1").textContent = "Skiff Screen";
+}
 let tab = (() => {
+  if (LIVE) return "screen";
   const h = location.hash.slice(1);
   if (TABS.includes(h)) return h;
   try { const v = localStorage.getItem(TAB_KEY); if (TABS.includes(v)) return v; } catch (e) { /* no storage */ }
@@ -3953,10 +3967,11 @@ let tab = (() => {
 const hasTracks = () => !!dev && !!dev.info && !!dev.info.ntrk;
 function showTab(name) {
   if (!TABS.includes(name)) name = "sound";
+  if (LIVE) name = "screen";                       /* (the live screen's page: nothing kept, the editor's tab stays its own) */
   const prev = tab;
   tab = name;
-  try { localStorage.setItem(TAB_KEY, name); } catch (e) { /* no storage */ }
-  if (location.hash !== "#" + name) history.replaceState(null, "", location.pathname + location.search + "#" + name);
+  try { if (!LIVE) localStorage.setItem(TAB_KEY, name); } catch (e) { /* no storage */ }
+  if (!LIVE && location.hash !== "#" + name) history.replaceState(null, "", location.pathname + location.search + "#" + name);
   if (prev === "samples" && name !== "samples") samplesLeave();   /* no hidden recording or preview */
   renderPanels();
   if (name === "tracks" && prev !== "tracks" && hasTracks() && dev.dump) op(readMixer);

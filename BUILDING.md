@@ -109,6 +109,20 @@ MIDI out, the editor, updates), TRS MIDI and the user sample slots. The site has
 <https://illuminus5.github.io/skiff/try/> (`web/make_site.py` copies `build/emu` there: build it with `EMU_PREVIEW=0` after
 the release build). It is Felucca's, after X0X's: <https://hugelton.github.io/Felucca/webapp/try/> runs Felucca.
 
+## Live screen, a site of its own
+
+```
+./build.sh
+web/emu/build.sh
+node web/make_live.mjs /tmp/skiff-screen      # index.html, the copies of Skiff, the fonts, the licences, SOURCE.txt
+```
+
+The Skiff Editor's Screen tab alone, as a folder any static host can serve (it needs https, or localhost: Web MIDI):
+`web/editor.html` opened as `<html data-live>` (the same as `?live=1` on the editor's own address: no tabs, the screen
+over the whole window), with `build/cast/felucca_cast.wasm` and `felucca_cast_smk.wasm` beside it. The copies are this
+checkout's firmware, so the unit has to run the same version. `SOURCE.txt` names the source of the build (the second
+argument, else this checkout's `origin`) and its commit: publish the folder with it.
+
 ## Tests
 
 ```
