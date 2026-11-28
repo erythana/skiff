@@ -21,17 +21,17 @@ emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
     -o build/emu/felucca.wasm web/emu/felucca_web.c
 # (Skiff Studio) the editor's Screen tab: the same sources with the cast's copy (web/emu/cast_follow.c), and the
 # screen in high resolution too (-DFELUCCA_HIRES=1, web/emu/hires.c: its picture grows with the page's window, so
-# the memory may grow)
+# the memory may grow) and the sound for the page to record (-DFELUCCA_REC=1, felucca_web.c web_rec)
 mkdir -p build/cast
 [ -f build/gen/ui_outlines.h ] || { echo "emu: no build/gen/ui_outlines.h (tools/gen_outlines.py: run ./build.sh)"; exit 1; }
 # shellcheck disable=SC2086
 emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
-    "-DFELUCCA_VERSION=\"$VERSION\"" -DFELUCCA_CAST=1 -DFELUCCA_HIRES=1 -Ibuild/gen -Ifirmware/src \
+    "-DFELUCCA_VERSION=\"$VERSION\"" -DFELUCCA_CAST=1 -DFELUCCA_HIRES=1 -DFELUCCA_REC=1 -Ibuild/gen -Ifirmware/src \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0 \
     -o build/cast/felucca_cast.wasm web/emu/cast_follow.c
 # shellcheck disable=SC2086
 emcc ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \
-    "-DFELUCCA_VERSION=\"$VERSION\"" -DFELUCCA_CAST=1 -DFELUCCA_HIRES=1 -DBOARD_SMK37=1 -Ibuild/gen -Ifirmware/src \
+    "-DFELUCCA_VERSION=\"$VERSION\"" -DFELUCCA_CAST=1 -DFELUCCA_HIRES=1 -DFELUCCA_REC=1 -DBOARD_SMK37=1 -Ibuild/gen -Ifirmware/src \
     --no-entry -sSTANDALONE_WASM -sSTACK_SIZE=1048576 -sINITIAL_MEMORY=33554432 -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0 \
     -o build/cast/felucca_cast_smk.wasm web/emu/cast_follow.c   # (an SMK-37's: INFO 59 01's bit 2)
 [ "${EMU_PREVIEW:-1}" = 0 ] && PREVIEW='' || PREVIEW=' (preview)'

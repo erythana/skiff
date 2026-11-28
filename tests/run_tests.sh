@@ -95,6 +95,8 @@
 #                   (web/emu/hires.c) leaves the 240 x 240 frame as it is, byte for byte; averaged back down the picture
 #                   is the frame, at several multiples, on several screens and in every THEME, and holds more than it;
 #                   a new multiple is drawn from what the copy kept, the same as from power-on; up to 16.
+#                   Its sound for the page to record (web/emu/rec_test.mjs): every frame the copy renders, in order,
+#                   the value the DAC gets (against the copy's own output), nothing kept while off, none lost.
 # PHYS (tests/phys_test.c): stability over the whole parameter and pitch range, the worst-case cost against
 #                   the heaviest factory preset, demos in build/phys_demo/; tests/phys_ref.cpp compares the
 #                   fixed-point models with DaisySP's float originals when DaisySP is there (DAISYSP=path).
@@ -546,6 +548,8 @@ else
         node web/emu/emu_test.mjs build/emu/felucca.wasm "$OUT/emu_native.f32"
     run "the Screen tab's copy, its screen in high resolution (web/emu/hires.c): the frame untouched, the picture as the frame at every multiple and THEME, a new multiple from what is kept" \
         node web/emu/hires_test.mjs build/cast/felucca_cast.wasm
+    run "the Screen tab's copy, its sound for the page to record (felucca_web.c web_rec): every frame, the DAC's own values, in order" \
+        node web/emu/rec_test.mjs build/cast/felucca_cast.wasm
     run "(2.0) the converter to WebAssembly (web/conv/build.sh -> build/conv)" sh web/conv/build.sh
     run "(2.0) the converter in the page (web/conv/conv.js): conv.wasm = the native build, the write-back set" \
         node web/conv/conv_test.mjs build/conv/conv.wasm "$OUT/conv"

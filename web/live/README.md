@@ -19,6 +19,9 @@ to the unit over Web MIDI and draws the screen with a copy of Skiff that comes w
   update, do step 1 again and then 2a or 2b.
 - The page can be **installed** (Chrome, Edge: Install in the address bar) and then needs no network and no server:
   only the unit.
+- **Nothing is kept on the server.** It only hands out the files. What the page keeps (the installed copy of
+  itself, whether Controls was ticked) and what it makes (a recording: Record sound saves a 24-bit WAV of what the
+  unit plays) stays in the browser and on the computer it runs on.
 
 | File here | What |
 | --- | --- |

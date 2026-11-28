@@ -1227,6 +1227,16 @@ RGBA) and what changed in it from `web_hi_dirty()`. The copy keeps what is on th
 new multiple draws the whole screen again without the unit sending anything. A copy without these exports is shown
 as before, its 240 x 240 frame enlarged (`web/emu/hires_test.mjs` checks the picture against the frame).
 
+**The sound, recorded.** To stay in step the copy renders every sample the unit does. Built with `-DFELUCCA_REC=1`
+it keeps them for the page (`web_rec(1)`, then `web_rec_take()` frames in `web_rec_buf()` after each run): the master
+output where the unit's USB audio takes it (`audio.c` `AUDIO_TAP`: the music, before the metronome's click and SYNC
+OUT), with all the bits the DAC gets, the Q15 sample and the 7 under it, where USB audio has 16. The Screen tab's
+Record writes them as a 24-bit WAV at the unit's own rate (44.1 kHz), doubled so that the unit's full level is the
+file's, as USB audio's; its level is MASTER's, or the full one with MENU > USB LEVEL FIXED. The file is the samples
+themselves in their order, so it does not matter that the copy runs a moment behind the unit or in bursts. The take
+is kept in the browser while it runs and saved on that computer when it stops; nothing is sent anywhere
+(`web/emu/rec_test.mjs` checks the frames against the copy's own output).
+
 **Restart (op 2).** Once the reply has gone, the device resets itself (the boot guard told it is no failed boot) and
 keeps its splash for up to 10 s until an editor sends `WATCH` and `CAST 1`; the cast then begins before the first
 frame. The music is the stored one: op 2 answers rc 1 (and stores it) while it isn't. This restart loads the music

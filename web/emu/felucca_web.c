@@ -79,6 +79,16 @@ static void fm1_audio_init(int32_t *buf, uint32_t words, void (*isr)(void), uint
 { (void)buf; (void)words; (void)isr; (void)prio; }
 static void fm1_audio_stop(void) {}
 void isr_alnk0(void) {}
+/* (Skiff Studio) -DFELUCCA_REC=1: the sound kept for the page to take (web_rec at the end of this file), every sample
+ * of the master output as the unit's USB audio carries it (audio.c AUDIO_TAP: the music, before the click), at the
+ * DAC's resolution */
+#ifndef FELUCCA_REC
+#define FELUCCA_REC 0
+#endif
+#if FELUCCA_REC
+static void web_rec_tap(const int32_t *out, const uint8_t *lo, uint32_t n);
+#define AUDIO_TAP(out, lo, n) web_rec_tap(out, lo, n)
+#endif
 #include "../../firmware/src/audio.c"
 
 /* ------------------------------------------------------------ the panel --- */
@@ -662,6 +672,48 @@ EXPORT uint32_t web_screen_draws(void) { return web_draws; }
 EXPORT uint32_t web_now_ms(void) { return fm1_ms; }
 EXPORT uint32_t web_playing(void) { return song.playing; }
 EXPORT uint32_t web_sample_rate(void) { return FS; }
+#if FELUCCA_REC
+/* (Skiff Studio) the recording: while on, each block's frames go into a buffer, left and right in turn, as the 23-bit
+ * values the DAC gets (the Q15 sample x 128 + the 7 bits under it: -6 dBFS at most in 24 bits, audio.c OUT_SHIFT).
+ * The page takes them after each run (web_rec_take: how many frames wait in web_rec_buf, from its start; the buffer
+ * is then free again) and writes the file. The buffer grows with what waits (a page that was kept from running
+ * renders minutes at once), up to REC_MAX frames; frames past that are counted, not kept (web_rec_lost).
+ *   web_rec(1) starts (the buffer emptied), web_rec(0) stops; the frames waiting are still there to take */
+#define REC_MAX (FS * 600u)                      /* ten minutes waiting: 212 MB; nothing near it in use */
+static int32_t *wrec_buf;
+static uint32_t wrec_n, wrec_cap, wrec_lost;
+static uint8_t wrec_on;
+static void web_rec_tap(const int32_t *out, const uint8_t *lo, uint32_t n)
+{
+    uint32_t i;
+    if (!wrec_on)
+        return;
+    if (wrec_n + n > wrec_cap) {
+        uint32_t cap = wrec_cap ? wrec_cap : 16384u;
+        int32_t *p;
+        while (cap < wrec_n + n)
+            cap *= 2u;
+        if (cap > REC_MAX || !(p = realloc(wrec_buf, (size_t)cap * 2u * sizeof *p))) {
+            wrec_lost += n;
+            return;
+        }
+        wrec_buf = p;
+        wrec_cap = cap;
+    }
+    for (i = 0; i < 2u * n; i++)
+        wrec_buf[2u * wrec_n + i] = out[i] * 128 + lo[i];
+    wrec_n += n;
+}
+EXPORT void web_rec(uint32_t on)
+{
+    if (on && !wrec_on)
+        wrec_n = wrec_lost = 0;
+    wrec_on = on != 0u;
+}
+EXPORT int32_t *web_rec_buf(void) { return wrec_buf; }
+EXPORT uint32_t web_rec_take(void) { uint32_t n = wrec_n; wrec_n = 0; return n; }
+EXPORT uint32_t web_rec_lost(void) { return wrec_lost; }
+#endif
 #if FELUCCA_HIRES
 #include "hires.c"
 #endif

@@ -255,6 +255,7 @@
   /* (Skiff Studio) the Screen tab: the FM-1's 240 x 240 screen as large as the page allows, sharp pixels; tap: full */
   #scr-status { color: var(--dim); margin-left: 6px; }
   #scr-status.bad { color: var(--rec); }
+  #scr-rec.on { color: var(--rec); font-variant-numeric: tabular-nums; }   /* (recording: its time runs in the button) */
   #scr-wrap { display: grid; place-items: center; margin-top: 8px; position: relative; }
   /* (2.7) #scr-dev: the screen alone (--ar 1) or inside the panel's drawing (.ctl, --ar its width / height: ../panel.js,
      as Try Skiff's), as large as the page allows, or the display in full screen */
@@ -605,6 +606,7 @@
     <p class="bar"><button id="scr-start" data-t="scrStart"></button> <button id="scr-stop" data-t="scrStop" disabled></button>
       <button id="scr-full" data-t="scrFull"></button>
       <label><input type="checkbox" id="scr-ctl"> <span data-t="scrCtl"></span></label>
+      <button id="scr-rec" data-t="scrRecStart" hidden></button> <span id="scr-recsay" class="dim"></span>
       <span id="scr-status" role="status" aria-live="polite"></span></p>
     <p class="dim" id="scr-keys" data-t="scrKeys" hidden></p>
     <div id="scr-wrap"><div id="scr-dev"><svg id="scr-svg" aria-hidden="true"></svg>
@@ -3746,6 +3748,8 @@ const TEXT = {
     scrOverflow: "FM-1 の送るデータが USB に収まらず、画面が止まりました。スタートでやり直してください。",
     scrBehind: "表示が遅れすぎました。スタートでやり直してください。", scrLost: "FM-1 との接続が切れました。",
     scrQuiet: "FM-1 から画面のデータが届かなくなりました（このページがしばらく FM-1 と通信できませんでした）。スタートでやり直してください。",
+    scrRecStart: "音を録音", scrRecStop: "止めて保存", scrRecSaved: "{name} を保存しました（{time}、{size} MB）。",
+    scrRecTip: "FM-1 の音をそのまま録音します（このコピーが同じサンプルを鳴らします）。24 ビットの WAV ファイルで、録音中はこのブラウザーに置かれ、止めるとこのコンピューターに保存されます。メトロノームのクリックは入りません。",
     scrStopped: "止めました。スタートでもう一度映せます。", scrNoStart: "画面の送信が始まりませんでした。もう一度スタートしてください。",
     scrNoStore: "FM-1 が曲を保存できませんでした。鍵盤から手を離して、もう一度スタートしてください。",
     scrNoBack: "再起動のあと FM-1 が戻りませんでした。もう一度スタートしてください。",
@@ -3910,6 +3914,8 @@ const TEXT = {
     scrOverflow: "Your FM-1 had more to send than USB could carry, so the screen stopped. Press Start to begin again.",
     scrBehind: "The copy fell too far behind. Press Start to begin again.", scrLost: "Your FM-1 was disconnected.",
     scrQuiet: "Your FM-1 stopped sending its screen: this page could not keep in touch with it for a while. Press Start to begin again.",
+    scrRecStart: "Record sound", scrRecStop: "Stop and save", scrRecSaved: "Saved {name} ({time}, {size} MB).",
+    scrRecTip: "Records your FM-1's sound as it makes it (this copy plays the same samples): a 24-bit WAV file, kept in this browser while it runs and saved on this computer when you stop. The metronome's click is not in it.",
     scrStopped: "Stopped. Press Start to show your FM-1's screen again.", scrNoStart: "The screen didn't start. Press Start again.",
     scrNoStore: "Your FM-1 didn't store its music. Let go of the keys and press Start again.",
     scrNoBack: "Your FM-1 didn't come back after its restart. Press Start again.",
@@ -7581,7 +7587,7 @@ const scr = { state: "idle", wasm: null, wasmName: "", copy: null, queue: [], se
                                                     the last pump's; quiet: since when no record has come (scrPump) */
 const scrCtx = $("scr-screen").getContext("2d"), scrImg = scrCtx.createImageData(240, 240);
 function scrSay(text, bad = false) { $("scr-status").textContent = text; $("scr-status").classList.toggle("bad", bad); }
-function scrButtons() { $("scr-start").disabled = scr.state !== "idle"; $("scr-stop").disabled = scr.state === "idle"; }
+function scrButtons() { $("scr-start").disabled = scr.state !== "idle"; $("scr-stop").disabled = scr.state === "idle"; scrRecShow(); }
 const scrSmk = () => !!(dev && dev.info && dev.info.cast & 4);   /* (2.7) an SMK-37's cast: its copy, no panel yet */
 async function scrInstance(wasm) {                /* (its memory grows with the high-res picture: Emscripten tells) */
   const { instance } = await WebAssembly.instantiate(wasm, { env: { emscripten_notify_memory_growth() {} } });
@@ -7682,6 +7688,7 @@ function scrLoaded(d) {
       const a = await sessionRequest(d, [CMD.CAST, [1]], { front: true, timeout: 1000, retries: 2 });
       if (a[1] !== 1) throw new Error(t("scrNoStart"));
       scr.state = "on";
+      scrRecShow();
       scr.pump = setInterval(scrPump, 16);
       requestAnimationFrame(scrDraw);
       try { scr.wake = await navigator.wakeLock?.request("screen"); } catch (e) { /* no wake lock here */ }
@@ -7750,6 +7757,7 @@ function scrPump() {
     scr.queue.splice(0, n);
   }
   c.cf_run();
+  if (scrRec.on) scrRecTake(c);                    /* (the sound it just rendered: scrRec) */
   const now = Date.now();
   /* a frame's records come every 15 ms; none for 5 s, and still none a second on: the unit's cast has ended (its WATCH
      ran out while this page could not ask: the computer asleep, a tab the browser froze). The copy missed what the
@@ -7760,6 +7768,7 @@ function scrPump() {
   } else scr.quiet = 0;
   if (now - scr.sayAt < 500) return;
   scr.sayAt = now;
+  if (scrRec.on) scrRecShow();                     /* (the take's length so far) */
   const s = (k) => c.cf_stat(k), fr = s(1);
   if (!s(0)) scrSay(t("scrWait"));
   else if (s(4)) scrSay(t("scrOut").replace("{n}", s(4)).replace("{m}", s(3)), true);
@@ -7793,6 +7802,7 @@ function scrDraw() {
 }
 async function scrStop(msg, tell = true, bad = true) {
   const was = scr.state;
+  scrRecStop();                                    /* (a take under way is saved as far as it got) */
   scr.state = "idle";
   scr.log = false;
   clearInterval(scr.pump);
@@ -7804,6 +7814,69 @@ async function scrStop(msg, tell = true, bad = true) {
   scr.wake = null;
   if (tell && dev && (was === "on" || was === "start"))
     try { await rq([CMD.CAST, [0]], { timeout: 1000, retries: 0, quiet: true }); } catch (e) { /* the unit ends it with WATCH */ }
+}
+/* The unit's sound, recorded (a copy built with -DFELUCCA_REC=1: web_rec). To stay in step the copy renders every
+   sample the unit does; this takes them where the unit's USB audio does (the music, before the click) but with all
+   the bits its DAC gets, 23 where USB has 16: a 24-bit WAV at the unit's own rate, the samples themselves, in their
+   order, however late or in whatever bursts the copy ran. While it runs the take is this browser's (Blobs, which it
+   keeps where it has room); stopping saves it as a file on this computer. Nothing goes back to where the page came
+   from. Its level is USB audio's: MASTER's, or the full one with MENU > USB LEVEL FIXED. */
+const scrRec = { on: false, parts: [], frames: 0, rate: 44100 };
+const scrRecTime = (frames, rate) => { const s = Math.floor(frames / rate); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+function scrRecShow() {
+  const b = $("scr-rec");
+  b.hidden = !scrRec.on && !(scr.copy && scr.copy.web_rec);   /* (a copy without it, or none yet: no button) */
+  b.disabled = !scrRec.on && scr.state !== "on";
+  b.textContent = scrRec.on ? `● ${scrRecTime(scrRec.frames, scrRec.rate)}  ${t("scrRecStop")}` : t("scrRecStart");
+  b.classList.toggle("on", scrRec.on);
+  b.title = t("scrRecTip");
+}
+function scrRecTake(c) {                           /* the frames waiting in the copy: left, right, 23 bits each */
+  const n = c.web_rec_take();
+  if (!n) return;
+  const s = new Int32Array(c.memory.buffer, c.web_rec_buf(), 2 * n), b = new Uint8Array(6 * n);
+  for (let i = 0, o = 0; i < 2 * n; i++, o += 3) {
+    const v = s[i] << 1;                           /* (x 2: the unit's full level is the file's, as USB audio's) */
+    b[o] = v;
+    b[o + 1] = v >> 8;
+    b[o + 2] = v >> 16;
+  }
+  scrRec.parts.push(new Blob([b]));
+  scrRec.frames += n;
+  if (scrRec.frames * 6 > 0xF0000000) scrRecStop();   /* (a WAV file's 4 GB, some 4 hours: saved, and that is that) */
+}
+function scrRecStart() {
+  const c = scr.copy;
+  if (scrRec.on || scr.state !== "on" || !c || !c.web_rec) return;
+  Object.assign(scrRec, { on: true, parts: [], frames: 0, rate: c.web_sample_rate() });
+  c.web_rec(1);
+  $("scr-recsay").textContent = "";
+  scrRecShow();
+}
+function scrRecStop() {
+  const c = scr.copy;
+  if (!scrRec.on) return;
+  scrRec.on = false;
+  if (c && c.web_rec) { scrRecTake(c); c.web_rec(0); }
+  const { parts, frames, rate } = scrRec, bytes = frames * 6;
+  scrRec.parts = [];
+  if (frames) {
+    const h = new DataView(new ArrayBuffer(44)), tag = (at, s) => { for (let i = 0; i < 4; i++) h.setUint8(at + i, s.charCodeAt(i)); };
+    tag(0, "RIFF"); h.setUint32(4, 36 + bytes, true); tag(8, "WAVE");
+    tag(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true);   /* PCM, stereo */
+    h.setUint32(24, rate, true); h.setUint32(28, rate * 6, true); h.setUint16(32, 6, true); h.setUint16(34, 24, true);
+    tag(36, "data"); h.setUint32(40, bytes, true);
+    const d = new Date(), z = (v) => String(v).padStart(2, "0");
+    const name = `skiff-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.wav`;
+    const a = el("a", { href: URL.createObjectURL(new Blob([h, ...parts], { type: "audio/wav" })), download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);   /* (a long take is a large file: time to hand it over) */
+    $("scr-recsay").textContent = t("scrRecSaved").replace("{name}", name).replace("{time}", scrRecTime(frames, rate))
+      .replace("{size}", (bytes / 1048576).toFixed(1));
+  }
+  scrRecShow();
 }
 /* disconnect(): the Screen tab stops, unless its own restart is under way */
 function scrDisconnected() {
@@ -8040,6 +8113,7 @@ $("scr-full").addEventListener("click", scrFull);
 $("scr-exit").addEventListener("click", scrFull);
 $("scr-screen").addEventListener("click", () => { if (!pnl.layout) scrFull(); });   /* (the screen alone: a tap, as before) */
 $("scr-ctl").addEventListener("change", () => pnlShow($("scr-ctl").checked));
+$("scr-rec").addEventListener("click", () => (scrRec.on ? scrRecStop() : scrRecStart()));
 try { if (localStorage.getItem("skiff-screen-controls")) pnlShow(true); } catch (e) { /* none kept */ }
 scrButtons();
 

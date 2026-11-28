@@ -26,10 +26,17 @@ static uint32_t audio_cpu_rem;                         /* keep the fractional II
 static int16_t scope_buf[SCOPE_N];
 static uint32_t scope_w;
 
+/* (Skiff) the master output where USB audio takes it (the music, before the click), all its bits: Q15 in out, the 7
+ * under it in lo. The browser's copy records it here (web/emu/felucca_web.c FELUCCA_REC); nothing in the firmware */
+#ifndef AUDIO_TAP
+#define AUDIO_TAP(out, lo, n) ((void)0)
+#endif
+
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
     mix_block(out, n);
+    AUDIO_TAP(out, dac_lo, n);
 #if FELUCCA_UAC
     uac_tap(out, dac_lo, n);                            /* the USB audio input: the same master output */
 #endif
