@@ -1,23 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# The live screen's folder (web/make_live.mjs) built from this checkout with nothing installed but Docker: the
-# generators (Python, Pillow, fontTools), the copies of Skiff (Emscripten), then the folder, handed out as files:
-#   docker build -f web/live/Dockerfile --build-arg SOURCE_COMMIT=$(git rev-parse HEAD) --output web/live/site .
-# SOURCE_URL: where this checkout's source is published (SOURCE.txt names it; default: Skiff's own repository).
-# The folder is the same whatever machine builds it (a page, WebAssembly, fonts): build it on a computer, serve it
-# from anything, a Raspberry Pi too (README.md here).
-ARG EMSDK=latest
-FROM emscripten/emsdk:${EMSDK} AS build
-RUN apt-get update \
- && apt-get install -y --no-install-recommends libfribidi0 \
- && rm -rf /var/lib/apt/lists/* \
- && pip3 install --break-system-packages --no-cache-dir Pillow fonttools
-WORKDIR /src
-COPY . .
-ARG SOURCE_URL=https://github.com/illuminus5/skiff
-ARG SOURCE_COMMIT=
-RUN python3 -c "import sys; sys.path.insert(0, 'tools'); import build; build.generate()" \
- && sh web/emu/build.sh \
- && SOURCE_COMMIT="$SOURCE_COMMIT" node web/make_live.mjs /site "$SOURCE_URL"
-
-FROM scratch AS site
-COPY --from=build /site /
+# The live screen's server: Caddy, its configuration and the folder beside this file (site/: web/make_live.mjs's or
+# site.Dockerfile's), and nothing else. The folder is taken as it is, so what this image serves is, file for file,
+# what the same folder is on any other static host. No step runs in it, so a computer builds it for another kind of
+# machine without emulating one: for a Raspberry Pi 4 (64 bit),
+#   docker buildx build --platform linux/arm64 -t skiff-screen:latest --output type=docker,dest=skiff-screen-arm64.tar web/live
+# and on the Pi `docker load -i skiff-screen-arm64.tar`, then compose.yaml (README.md here).
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY site /srv
+EXPOSE 80 443

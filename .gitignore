@@ -11,5 +11,7 @@ web/learn/local/
 # (Skiff 2.0) the converter's wasm, a dev copy of build/conv/conv.wasm (web/conv/build.sh)
 web/conv/conv.wasm
 
-# the live screen's folder built for web/live/compose.yaml (web/live/Dockerfile --output)
+# the live screen's folder (web/live/site.Dockerfile, web/make_live.mjs) and the archives made of it and of its image
 web/live/site/
+web/live/*.tar
+/skiff-screen-*.tar

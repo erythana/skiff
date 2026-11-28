@@ -126,9 +126,10 @@ argument, else this checkout's `origin`) and its commit: publish the folder with
 The folder also holds a manifest and a service worker (`sw.js`, written by `make_live.mjs`: every file kept at
 install), so Chrome and Edge offer to install the page, and it then runs with no network.
 
-[web/live/](web/live/README.md) serves it on a network of your own: a `Dockerfile` that builds the folder with
-nothing installed but Docker, and a `compose.yaml` and `Caddyfile` for the machine that hands it out (a Raspberry
-Pi does), with the https a page needs for Web MIDI.
+[web/live/](web/live/README.md) is the way from the checkout to a host of your own with nothing installed but
+Docker: `site.Dockerfile` builds the folder (as `web/live/site/`, the same folder file for file), which goes to a
+static host as it is, or into an image (`Dockerfile`: Caddy and that folder, built on a computer for a Raspberry Pi
+too) that `compose.yaml` runs, with the https a page needs for Web MIDI.
 
 ## Tests
 

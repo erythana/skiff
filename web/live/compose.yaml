@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Skiff Screen on your own network: the folder web/make_live.mjs made (./site here), served by Caddy.
-# README.md beside this file says how; .env (optional) holds SKIFF_HOSTS and the two ports.
+# Skiff Screen on your own network: the image the Dockerfile beside this file makes (Caddy and the site folder),
+# loaded on this machine with `docker load`. README.md says how; .env (optional) holds SKIFF_HOSTS and the two ports.
 services:
   skiff-screen:
-    image: caddy:2-alpine
+    image: skiff-screen:latest
+    pull_policy: never            # (it is loaded from a file, not from a registry)
     restart: unless-stopped
     environment:
-      # the names browsers reach this machine by, comma separated: its host name, its address
-      SKIFF_HOSTS: "${SKIFF_HOSTS:-raspberrypi.local}"
+      # the names browsers reach this machine by, comma separated: its address, its host name
+      SKIFF_HOSTS: "${SKIFF_HOSTS:-localhost}"
     ports:
       - "${SKIFF_HTTPS_PORT:-443}:443"
       - "${SKIFF_HTTP_PORT:-80}:80"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./site:/srv:ro
       - caddy_data:/data          # Caddy's certificate authority: kept, so the certificate you trusted stays valid
       - caddy_config:/config
 

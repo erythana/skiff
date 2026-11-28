@@ -14,7 +14,7 @@
 // new build (any file changed: the cache is named by all of them) is taken in the background and shown the next time
 // the page is opened, whole, never half of one and half of the other.
 // Web MIDI and the service worker want a secure context: https, or http://localhost. A plain http address on a local
-// network is neither: put https in front of it (web/live/: a container that does).
+// network is neither: put https in front of it (web/live/: an image of the folder with a server that does).
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
